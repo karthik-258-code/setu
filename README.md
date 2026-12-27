@@ -10,7 +10,7 @@ Setu is an offline-first learning system for Classes 6–10. A short Readiness C
 
 ## Try the seeded demo
 
-The in-browser demo needs no database. From the repository root:
+The in-browser demo needs no database. You need Node 22.12 or newer and pnpm 9 (`corepack enable`). From the repository root:
 
 ```bash
 pnpm install
@@ -36,7 +36,7 @@ These are two different data sets:
 | Local `/demo` | 46 students with generated learning history. Runs in the browser without an API or database. |
 | API-backed app | Students and classrooms are stored in Postgres. Progress appears as students use the app. Class 8B starts with its chapter launched; Class 9A needs a teacher to launch a chapter first. |
 
-The live database seed creates the roster, but does not create learning history for every student. Empty progress cells mean that student has not sent activity yet.
+The live database seed creates the roster, but does not create learning history for every student. Empty progress cells mean that student has not sent activity yet. The hosted API runs on free plans: it sleeps when idle, and the free database expires after 30 days, so sign-in on the live app may be unavailable. `/demo` always works.
 
 ## Screenshots
 
@@ -59,6 +59,7 @@ Teacher workflow screenshots are in [docs/wireframes](docs/wireframes/).
 - **For students:** readiness check, bilingual Learn resources, guided Solve with hints, Test, mastery and re-checks.
 - **For teachers:** classroom Gap Map with evidence, suggested groups, paper entry, chapter launch, student actions and weekly progress.
 - **Offline-first:** the student PWA stores events on the device and syncs when connected.
+- **Safe sign-in on shared phones:** after five wrong tries an account must wait before the next one, and signing out removes the teacher's access from the device.
 - **One learning engine:** the same TypeScript engine powers the app, API and simulation.
 
 ## Evaluation
@@ -67,11 +68,14 @@ The simulation uses 1,000 rule-based learners. These numbers are simulated—not
 
 | Planted gaps | Recall | Precision | Gap Map root cause | Median questions |
 |---|---:|---:|---:|---:|
-| Single | 86.2% | 66.4% | 47.4% | 12 |
-| Double | 79.2% | 80.5% | 60.0% | 12 |
+| Single | 85.0% | 68.6% | 49.8% | 12 |
+| Double | 79.0% | 81.4% | 61.4% | 12 |
 
 See the full [evaluation report](docs/EVALUATION.md) and [known decisions and limits](docs/DECISIONS.md). The Telugu content has been reviewed and approved by the project owner.
+
 ## Develop
+
+On Windows, clone into a short path such as `C:\code\setu`; the install can fail in a very long one.
 
 ```bash
 pnpm install
@@ -95,7 +99,7 @@ pnpm test:e2e
 
 `pnpm test:e2e` rebuilds the content packs and production web app, starts a local preview, then uses Playwright Chromium. The Gap Map browser tests expand the demo roster to 120 students at desktop and 390-pixel mobile-sized viewports, checking actual row layout, bounded rendered rows, scrolling to the last student and removal of off-screen rows.
 
-On 2026-11-01, `pnpm typecheck`, `pnpm lint`, `pnpm test` (498 Vitest tests), `pnpm content:validate`, `pnpm build`, and `pnpm test:e2e` passed. The separate pyBKT and translation-drafter suites passed 4 and 6 Python tests respectively. This desktop-browser flow does not verify Android WebView behavior or offline service-worker behavior.
+The pyBKT and translation-drafter scripts in `sim/` have their own Python tests. The browser tests do not cover Android WebView or offline service-worker behaviour.
 
 Phase 7 status and validation:
 

@@ -45,7 +45,7 @@ export const readinessSummarySchema = mirror<ReadinessSummary>()(
       pending: z.array(nonEmpty),
       itemsUsed: count,
       advancedEntry: z.boolean(),
-      misconceptions: z.record(count),
+      misconceptions: z.record(z.string(), count),
       completedAt: isoTimestampSchema,
     })
     .strict(),

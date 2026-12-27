@@ -81,6 +81,7 @@ describe("readiness screen", () => {
     await runCheck("4");
     await screen.findByTestId("readiness-summary");
     await router.navigate("/s/home");
+    await waitFor(() => expect(screen.queryByTestId("readiness-summary")).toBeNull());
     await router.navigate(`/s/readiness/${TINY_CHAPTER}`);
     await waitFor(() => expect(router.state.location.pathname).toBe("/s/home"));
   });

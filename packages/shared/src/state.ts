@@ -89,9 +89,9 @@ export const studentStateSchema = mirror<StudentState>()(
   z
     .object({
       studentId: nonEmpty,
-      mastery: z.record(masteryStateSchema),
-      progress: z.record(conceptProgressSchema),
-      readiness: z.record(readinessSummarySchema),
+      mastery: z.record(z.string(), masteryStateSchema),
+      progress: z.record(z.string(), conceptProgressSchema),
+      readiness: z.record(z.string(), readinessSummarySchema),
       rechecks: z.array(recheckSchema),
       assigned: z.array(
         z.object({ conceptId: nonEmpty, questionIds: z.array(nonEmpty).optional() }).strict(),
@@ -115,7 +115,7 @@ export const gapMapRowSchema = mirror<GapMapRow>()(
       studentId: nonEmpty,
       displayName: z.string(),
       rollNo: z.string(),
-      mastery: z.record(probability.nullable()),
+      mastery: z.record(z.string(), probability.nullable()),
       readinessDone: z.boolean(),
       rootCauseGap: nonEmpty.nullable(),
       lastEventTs: isoTimestampSchema.optional(),
@@ -178,8 +178,8 @@ export const weeklyViewSchema = mirror<WeeklyView>()(
 export const conceptGraphSchema = mirror<ConceptGraph>()(
   z
     .object({
-      concepts: z.record(conceptSchema),
-      chapters: z.record(chapterSchema),
+      concepts: z.record(z.string(), conceptSchema),
+      chapters: z.record(z.string(), chapterSchema),
       topoOrder: z.array(nonEmpty),
     })
     .strict(),
@@ -194,8 +194,8 @@ export const contentPackSchema = mirror<ContentPack>()(
       graph: conceptGraphSchema,
       questions: z.array(questionSchema),
       resources: z.array(resourceSchema),
-      misconceptions: z.record(misconceptionSchema),
-      reasonTemplates: z.record(localizedTextSchema),
+      misconceptions: z.record(z.string(), misconceptionSchema),
+      reasonTemplates: z.record(z.string(), localizedTextSchema),
     })
     .strict(),
 );

@@ -20,7 +20,7 @@ import type {
 
 /** Compile-time check that a schema's output type is assignable to the engine type `T`. */
 function mirror<T>() {
-  return <S extends z.ZodType<T, z.ZodTypeDef, unknown>>(schema: S): S => schema;
+  return <S extends z.ZodType<T>>(schema: S): S => schema;
 }
 
 const nonEmpty = z.string().min(1);
@@ -147,7 +147,7 @@ export const questionTemplateSchema = mirror<QuestionTemplate>()(
       conceptId: nonEmpty,
       difficulty: difficultySchema,
       generator: nonEmpty,
-      paramSpace: z.record(z.union([z.tuple([z.number(), z.number()]), z.array(z.number())])),
+      paramSpace: z.record(z.string(), z.union([z.tuple([z.number(), z.number()]), z.array(z.number())])),
       count: z.number().int().positive(),
       boardTags: z.array(boardSchema),
       tags: z.array(questionTagSchema).optional(),
@@ -183,8 +183,8 @@ export const misconceptionSchema = mirror<Misconception>()(
 // File-level schemas (one per kind of file in content/).
 export const conceptsFileSchema = z.array(conceptSchema);
 export const chaptersFileSchema = z.array(chapterSchema);
-export const misconceptionsFileSchema = z.record(misconceptionSchema);
-export const reasonsFileSchema = z.record(localizedTextSchema);
+export const misconceptionsFileSchema = z.record(z.string(), misconceptionSchema);
+export const reasonsFileSchema = z.record(z.string(), localizedTextSchema);
 export const questionsFileSchema = z.array(questionSchema);
 export const templatesFileSchema = z.array(questionTemplateSchema);
 export const resourcesFileSchema = z.array(resourceSchema);

@@ -43,6 +43,10 @@ export const strings = {
     en: "The classroom code, roll number or PIN is not right. Ask your teacher.",
     te: "తరగతి కోడ్, రోల్ నంబర్ లేదా పిన్ సరిగ్గా లేదు. మీ ఉపాధ్యాయుడిని అడగండి.",
   },
+  tooManyAttempts: {
+    en: "Too many wrong tries. Wait a few minutes, then try again.",
+    te: "చాలాసార్లు తప్పుగా ప్రయత్నించారు. కొన్ని నిమిషాలు ఆగి మళ్ళీ ప్రయత్నించండి.",
+  },
   whoIsLearning: { en: "Who is learning now?", te: "ఇప్పుడు ఎవరు నేర్చుకుంటున్నారు?" },
   addStudent: { en: "Add a student on this phone", te: "ఈ ఫోన్‌లో విద్యార్థిని చేర్చు" },
   enterPin: { en: "Enter your PIN", te: "మీ పిన్ ఇవ్వండి" },

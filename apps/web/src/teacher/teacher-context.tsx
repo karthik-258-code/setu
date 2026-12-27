@@ -5,8 +5,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { Navigate } from "react-router-dom";
+import { usesDemoClient } from "../data/api";
 import { db as defaultDb } from "../data/db";
 import type { SetuDb } from "../data/db";
+import { TEACHER_TOKENS } from "../data/http-api-client";
 import { useLang } from "../i18n/lang-context";
 
 /** Dexie `meta` key of the signed-in teacher's access token. */
@@ -49,7 +51,10 @@ export function TeacherProvider({ children, db = defaultDb }: { children: ReactN
   useEffect(() => {
     let live = true;
     void db.meta.get(TOKEN_KEY).then((row) => {
-      if (live) setToken(typeof row?.value === "string" ? row.value : null);
+      if (!live) return;
+      const stored = typeof row?.value === "string" ? row.value : null;
+      // A token left over from the demo cannot sign anyone in to the real API.
+      setToken(stored !== null && stored.startsWith("demo:") && !usesDemoClient() ? null : stored);
     });
     return () => {
       live = false;
@@ -65,7 +70,8 @@ export function TeacherProvider({ children, db = defaultDb }: { children: ReactN
   );
 
   const signOut = useCallback(async () => {
-    await db.meta.delete(TOKEN_KEY);
+    // Both copies go, so the next person on a shared phone cannot act as the teacher.
+    await db.meta.bulkDelete([TOKEN_KEY, TEACHER_TOKENS]);
     setToken(null);
   }, [db]);
 

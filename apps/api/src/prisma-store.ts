@@ -122,6 +122,14 @@ export class PrismaStore implements Store {
     return fresh.map((e) => e.id);
   }
 
+  async eventOwners(ids: readonly string[]) {
+    const rows = await this.db.event.findMany({
+      where: { id: { in: [...ids] } },
+      select: { id: true, studentId: true },
+    });
+    return new Map(rows.map((r) => [r.id, r.studentId]));
+  }
+
   async eventsForStudent(studentId: string) {
     const rows = await this.db.event.findMany({ where: { studentId }, select: { payload: true } });
     return rows.map((r) => r.payload as unknown as StudentEvent).sort(byReplayOrder);

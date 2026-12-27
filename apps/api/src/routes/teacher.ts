@@ -1,4 +1,4 @@
-import { MASTERY_THRESHOLD, buildGapGroups, buildGapMap, buildWeeklyView } from "@setu/engine";
+import { MASTERY_THRESHOLD, buildGapGroups, buildGapMap, buildWeeklyView, replay } from "@setu/engine";
 import type {
   AttemptEvent,
   ClassroomStudent,
@@ -22,7 +22,8 @@ import { claimsOf, teacherClassroom } from "../authz";
 import { nowOf } from "../deps";
 import type { ApiDeps } from "../deps";
 import { ApiError, parseOr400 } from "../errors";
-import { packFor, replayStudent } from "../replay";
+import { newEventProblem } from "../event-check";
+import { packFor, replayStudent, replayableEvents } from "../replay";
 import type { StoredClassroom } from "../store";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -48,11 +49,10 @@ export const teacherRoutes: FastifyPluginAsync<{ deps: ApiDeps }> = async (app, 
     const pack = await packFor(deps, chapterId);
     const students = await deps.store.studentsInClassroom(classroom.id);
     const rows = await Promise.all(
-      students.map(async (s) => ({
-        student: s,
-        events: await deps.store.eventsForStudent(s.id),
-        state: await replayStudent(deps, pack, s.id),
-      })),
+      students.map(async (s) => {
+        const events = await replayableEvents(deps, pack, s.id);
+        return { student: s, events, state: replay(pack, events, s.id) };
+      }),
     );
     return { classroom, teacherId, pack, rows };
   }
@@ -186,10 +186,15 @@ export const teacherRoutes: FastifyPluginAsync<{ deps: ApiDeps }> = async (app, 
     if (event.type === "attempt" && event.source !== "paper") {
       throw new ApiError(400, "BAD_REQUEST", "Teachers can only enter paper attempts");
     }
-    await deps.store.insertEvents([event], { teacherId });
     const latest = classroom.launchedChapters[classroom.launchedChapters.length - 1];
-    if (latest) {
-      const pack = await packFor(deps, latest.chapterId);
+    const pack = latest ? await packFor(deps, latest.chapterId) : undefined;
+    const problem = pack ? newEventProblem(pack, event) : null;
+    if (problem !== null) throw new ApiError(400, "BAD_REQUEST", problem);
+    await deps.store.insertEvents([event], { teacherId });
+    if ((await deps.store.eventOwners([event.id])).get(event.id) !== student.id) {
+      throw new ApiError(409, "CONFLICT", "event id is already in use");
+    }
+    if (pack) {
       await deps.store.saveMaterialised(student.id, await replayStudent(deps, pack, student.id));
     }
     return { id: event.id, serverTime: nowOf(deps).toISOString() };

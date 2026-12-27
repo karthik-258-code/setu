@@ -52,6 +52,8 @@ export interface Store {
   studentsInClassroom(classroomId: string): Promise<StoredStudent[]>;
   /** Inserts events whose id is new and returns those ids; existing ids are left untouched. */
   insertEvents(events: readonly StudentEvent[], origin: EventOrigin): Promise<string[]>;
+  /** The student each stored event id belongs to; ids that are not stored are left out. */
+  eventOwners(ids: readonly string[]): Promise<Map<string, string>>;
   /** A student's events in replay order (`ts`, then `id`). */
   eventsForStudent(studentId: string): Promise<StudentEvent[]>;
   /** Replaces the student's materialised mastery and re-check rows with `state`'s. */

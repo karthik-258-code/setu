@@ -7,9 +7,10 @@ import type { RefreshResponse, StudentLoginResponse, TeacherLoginResponse } from
 import type { FastifyPluginAsync } from "fastify";
 import { issueToken, verifySecret, verifyToken } from "../auth";
 import type { Role } from "../auth";
-import { nowSeconds } from "../deps";
+import { nowOf, nowSeconds } from "../deps";
 import type { ApiDeps } from "../deps";
 import { ApiError, parseOr400 } from "../errors";
+import { LoginLimiter } from "../login-limiter";
 
 const invalid = () => new ApiError(401, "INVALID_CREDENTIALS", "Wrong credentials");
 
@@ -23,10 +24,22 @@ export const authRoutes: FastifyPluginAsync<{ deps: ApiDeps }> = async (app, { d
     };
   };
 
+  const limiter = new LoginLimiter();
+  /** Checks the secret of an existing account, unless it has had too many wrong tries. */
+  const checkSecret = async (account: string, secret: string, hash: string) => {
+    const wait = limiter.begin(account, nowOf(deps).getTime());
+    if (wait > 0) {
+      throw new ApiError(429, "TOO_MANY_ATTEMPTS", `Too many wrong tries. Try again in ${wait} seconds`);
+    }
+    if (!(await verifySecret(secret, hash))) throw invalid();
+    limiter.succeeded(account);
+  };
+
   app.post("/auth/teacher/login", async (request): Promise<TeacherLoginResponse> => {
     const body = parseOr400(teacherLoginRequestSchema, request.body);
     const teacher = await deps.store.teacherByEmail(body.email);
-    if (!teacher || !(await verifySecret(body.password, teacher.passwordHash))) throw invalid();
+    if (!teacher) throw invalid();
+    await checkSecret(`teacher:${teacher.id}`, body.password, teacher.passwordHash);
     return pair("teacher", teacher.id);
   });
 
@@ -34,7 +47,8 @@ export const authRoutes: FastifyPluginAsync<{ deps: ApiDeps }> = async (app, { d
     const body = parseOr400(studentLoginRequestSchema, request.body);
     const classroom = await deps.store.classroomByCode(body.classroomCode.trim());
     const student = classroom ? await deps.store.studentByRoll(classroom.id, body.rollNo.trim()) : undefined;
-    if (!student || !(await verifySecret(body.pin, student.pinHash))) throw invalid();
+    if (!student) throw invalid();
+    await checkSecret(`student:${student.id}`, body.pin, student.pinHash);
     return {
       accessToken: pair("student", student.id).accessToken,
       student: {

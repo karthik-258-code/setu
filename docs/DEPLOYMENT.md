@@ -12,7 +12,7 @@ flowchart LR
   V --> O[Object storage\npacks, nightly backups]
 ```
 
-- **One VM in an Indian region** (2 vCPU, 4 GB RAM to start) runs the Fastify API (`apps/api`) behind a TLS reverse proxy. The API is stateless apart from Postgres, so a second VM can be added behind a load balancer later without code changes.
+- **One VM in an Indian region** (2 vCPU, 4 GB RAM to start) runs the Fastify API (`apps/api`) behind a TLS reverse proxy. The API is stateless apart from Postgres, so a second VM can be added behind a load balancer later. The one exception is the count of wrong sign-in tries, which each API process keeps in memory; move it to Postgres before running more than one process.
 - **PostgreSQL** on the same VM for a pilot; a managed Postgres instance from five schools upwards, so backups, patching and failover are the provider's job.
 - **Static hosting / CDN** for the PWA build (`apps/web/dist`) and the content packs. Packs are immutable per `packVersion`, so they cache well and are downloaded once per device.
 - **Object storage** for pack archives and database backups.

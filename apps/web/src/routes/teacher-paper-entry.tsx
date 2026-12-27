@@ -1,6 +1,6 @@
 import { paperCheckQuestions } from "@setu/engine";
 import type { AttemptEvent, Question } from "@setu/engine";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { apiClient } from "../data/api";
 import { newId } from "../data/ids";
@@ -57,6 +57,9 @@ function PaperGrid({ view }: { view: ClassView }) {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  // One id per answer, kept until it is saved: if a save fails halfway and is repeated, the server
+  // recognises the answers it already has.
+  const eventIds = useRef(new Map<string, string>());
   const key = (studentId: string, questionId: string) => `${studentId}|${questionId}`;
 
   function tap(studentId: string, q: Question) {
@@ -80,15 +83,19 @@ function PaperGrid({ view }: { view: ClassView }) {
       let answers = 0;
       for (const row of view.gapMap.rows) {
         for (const q of questions) {
-          const mark = marks[key(row.studentId, q.id)] ?? "";
+          const cell = key(row.studentId, q.id);
+          const mark = marks[cell] ?? "";
           if (mark === "") continue;
+          const answerKey = `${cell}|${mark}`;
+          const id = eventIds.current.get(answerKey) ?? newId();
+          eventIds.current.set(answerKey, id);
           const wrongOption =
             q.type === "mcq" && mark !== RIGHT ? q.options.find((o) => o.id === mark) : undefined;
           const chosen =
             q.type === "mcq" ? (mark === RIGHT ? q.options.find((o) => o.isCorrect) : wrongOption) : undefined;
           const attempt: AttemptEvent = {
             type: "attempt",
-            id: newId(),
+            id,
             studentId: row.studentId,
             ts,
             questionId: q.id,
@@ -106,11 +113,12 @@ function PaperGrid({ view }: { view: ClassView }) {
             source: "paper",
           };
           await apiClient().postTeacherEvent(view.classroom.id, attempt);
+          eventIds.current.delete(answerKey);
+          setMarks((m) => (m[cell] === mark ? { ...m, [cell]: "" } : m));
           students.add(row.studentId);
           answers += 1;
         }
       }
-      setMarks({});
       setToast(format(ui("toastPaper"), { answers, students: students.size }));
       setFailed(false);
     } catch {

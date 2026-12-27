@@ -40,9 +40,15 @@ export class ApiRequestError extends Error {
   }
 }
 
+/** True when the API refused a sign-in because of too many wrong tries. */
+export function isTooManyAttempts(error: unknown): boolean {
+  return error instanceof ApiRequestError && error.status === 429;
+}
+
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
-const TEACHER_TOKENS = "api:teacher";
+/** Dexie `meta` key of the teacher's access and refresh tokens; deleted when they sign out. */
+export const TEACHER_TOKENS = "api:teacher";
 const DEVICE_ID = "deviceId";
 /** Same key as `data/profiles.ts`: the profile using the device now. */
 const ACTIVE_STUDENT = "activeStudentId";
@@ -92,7 +98,13 @@ export class HttpApiClient implements ApiClient {
       const fresh = await this.request<TeacherLoginResponse>("POST", "/auth/refresh", {
         refreshToken: tokens.refreshToken,
       });
-      await this.db.meta.put({ key: TEACHER_TOKENS, value: fresh });
+      // The teacher may have signed out while the refresh was on its way: do not sign them in again.
+      await this.db.transaction("rw", this.db.meta, async () => {
+        if ((await this.db.meta.get(TEACHER_TOKENS)) === undefined) {
+          throw new ApiRequestError(401, "UNAUTHORIZED", "The teacher is not signed in");
+        }
+        await this.db.meta.put({ key: TEACHER_TOKENS, value: fresh });
+      });
       return this.request<T>(method, path, body, fresh.accessToken);
     }
   }

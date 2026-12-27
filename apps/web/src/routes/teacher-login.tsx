@@ -2,7 +2,9 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiClient, exitDemoMode } from "../data/api";
+import { isTooManyAttempts } from "../data/http-api-client";
 import { useLang } from "../i18n/lang-context";
+import type { StringKey } from "../i18n/strings";
 import { useTeacher } from "../teacher/teacher-context";
 
 export function TeacherLogin() {
@@ -11,20 +13,20 @@ export function TeacherLogin() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<StringKey | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
-    setFailed(false);
+    setFailed(null);
     try {
       exitDemoMode();
       const { accessToken } = await apiClient().login({ email: email.trim(), password });
       await signIn(accessToken);
       navigate("/t/classrooms");
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailed(isTooManyAttempts(error) ? "tooManyAttempts" : "teacherLoginFailed");
     } finally {
       setBusy(false);
     }
@@ -54,9 +56,9 @@ export function TeacherLogin() {
           onChange={(e) => setPassword(e.target.value)}
         />
       </label>
-      {failed && (
+      {failed !== null && (
         <p role="alert" className="text-red-700">
-          {ui("teacherLoginFailed")}
+          {ui(failed)}
         </p>
       )}
       <button

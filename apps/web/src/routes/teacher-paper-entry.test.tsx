@@ -67,4 +67,32 @@ describe("paper entry", () => {
     );
     expect(screen.getByRole("button", { name: "Anjali, 1: blank" })).toBeInTheDocument();
   });
+
+  it("does not store an answer twice when a save fails halfway and is repeated", async () => {
+    /** Stores the first answer but loses its reply, then works normally. */
+    class LostReplyClient extends LocalDemoApiClient {
+      readonly ids: string[] = [];
+      override async postTeacherEvent(...args: Parameters<LocalDemoApiClient["postTeacherEvent"]>) {
+        this.ids.push(args[1].id);
+        await super.postTeacherEvent(...args);
+        if (this.ids.length === 2) throw new Error("connection lost");
+      }
+    }
+    const client = new LostReplyClient(db, async () => pack);
+    setApiClient(client);
+    const user = userEvent.setup();
+    renderTeacher("/t/classrooms/demo-8b/paper-entry", { db });
+    await user.click(await screen.findByRole("button", { name: "Anjali, 1: blank" }));
+    await user.click(screen.getByRole("button", { name: "Ravi, 1: blank" }));
+    const save = screen.getByRole("button", { name: "Save paper results" });
+    await user.click(save);
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Anjali, 1: blank" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ravi, 1: right" })).toBeInTheDocument();
+    await user.click(save);
+    expect(await screen.findByTestId("toast")).toHaveTextContent("1 answers saved for 1 students.");
+    expect(client.ids).toHaveLength(3);
+    expect(client.ids[2]).toBe(client.ids[1]);
+    expect((await attempts()).map((e) => e.studentId).sort()).toEqual(["demo-anjali", "demo-ravi"]);
+  });
 });

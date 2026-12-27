@@ -7,6 +7,7 @@ import { signedInStudent } from "../authz";
 import { nowOf } from "../deps";
 import type { ApiDeps } from "../deps";
 import { ApiError, parseOr400 } from "../errors";
+import { correctFutureTimes, newEventProblem } from "../event-check";
 import { latestChapterId, packFor, replayStudent } from "../replay";
 
 /** The envelope is checked as a whole; each event on its own, so one bad event is rejected, not the batch. */
@@ -53,6 +54,9 @@ export const studentRoutes: FastifyPluginAsync<{ deps: ApiDeps }> = async (app, 
   app.post("/sync", async (request): Promise<SyncResponse> => {
     const student = await signedInStudent(deps, request);
     const body = parseOr400(syncEnvelopeSchema, request.body);
+    const classroom = await deps.store.classroomById(student.classroomId);
+    const launched = classroom?.launchedChapters[classroom.launchedChapters.length - 1];
+    const pack = launched ? await packFor(deps, launched.chapterId) : undefined;
     const valid: StudentEvent[] = [];
     const rejected: SyncResponse["rejected"] = [];
     for (const raw of body.events) {
@@ -67,18 +71,24 @@ export const studentRoutes: FastifyPluginAsync<{ deps: ApiDeps }> = async (app, 
       } else if (!DEVICE_EVENT_TYPES.has(event.type)) {
         rejected.push({ id: event.id, reason: `${event.type} events come from a teacher, not a device` });
       } else {
-        valid.push(event);
+        const problem = pack ? newEventProblem(pack, event) : null;
+        if (problem === null) valid.push(event);
+        else rejected.push({ id: event.id, reason: problem });
       }
     }
     // Idempotent: an id already stored is accepted again without a second insert.
-    await deps.store.insertEvents(valid, { deviceId: body.deviceId });
-    await deps.store.recordSyncBatch(body.deviceId, valid.length);
-    const classroom = await deps.store.classroomById(student.classroomId);
-    const launched = classroom?.launchedChapters[classroom.launchedChapters.length - 1];
-    if (launched && valid.length > 0) {
-      const pack = await packFor(deps, launched.chapterId);
+    await deps.store.insertEvents(correctFutureTimes(valid, nowOf(deps)), { deviceId: body.deviceId });
+    // An id another student already used was not stored, so it must not be reported as accepted.
+    const owners = await deps.store.eventOwners(valid.map((e) => e.id));
+    const accepted: string[] = [];
+    for (const { id } of valid) {
+      if (owners.get(id) === student.id) accepted.push(id);
+      else rejected.push({ id, reason: "event id is already in use" });
+    }
+    await deps.store.recordSyncBatch(body.deviceId, accepted.length);
+    if (pack && accepted.length > 0) {
       await deps.store.saveMaterialised(student.id, await replayStudent(deps, pack, student.id));
     }
-    return { accepted: valid.map((e) => e.id), rejected, serverTime: nowOf(deps).toISOString() };
+    return { accepted, rejected, serverTime: nowOf(deps).toISOString() };
   });
 };

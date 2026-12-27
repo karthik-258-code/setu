@@ -327,6 +327,7 @@ interface ApiClient {
 POST /auth/teacher/login                     {email, password} -> {accessToken, refreshToken}
 POST /auth/student/login                     {classroomCode, rollNo, pin} -> {accessToken, student}
 POST /auth/refresh
+                                             both logins answer 429 TOO_MANY_ATTEMPTS while an account must wait
 GET  /packs/:chapterId                       ContentPack (ETag / If-None-Match)
 GET  /me/state                               StudentState (restore on a new device)
 POST /sync                                   {deviceId, events[<=200]} -> {accepted[], rejected[{id, reason}], serverTime}
@@ -345,9 +346,9 @@ Auth: JWT access token (15 min) + refresh token (30 days), roles `student | teac
 ### 8.2 Sync protocol
 
 1. Client selects up to 200 events with `synced = 0`, ordered by `ts`.
-2. `POST /sync`. Server validates each event with the shared zod schema, inserts with `ON CONFLICT (id) DO NOTHING`, and records a `SyncBatch`.
-3. For each affected student the server loads all events, runs `replay`, and upserts `MasteryState` and `Recheck` rows (write-through materialisation).
-4. Response lists accepted ids; client marks them `synced = 1`. Rejected events are returned with reasons and kept for inspection, never silently dropped.
+2. `POST /sync`. Server validates each event with the shared zod schema, rejects events whose concept or chapter is not in the content graph or whose question belongs to another concept, inserts with `ON CONFLICT (id) DO NOTHING`, and records a `SyncBatch`. Times more than a day ahead of the server are moved to just before the server's time, keeping their order.
+3. For each affected student the server loads all events, leaves out any that the graph cannot replay, runs `replay`, and upserts `MasteryState` and `Recheck` rows (write-through materialisation).
+4. Response lists accepted ids; an id that already belongs to another student is rejected; client marks them `synced = 1`. Rejected events are returned with reasons and kept for inspection, never silently dropped.
 
 Paper entry is just the teacher posting `attempt` events with `mode: readiness` and `source: paper` on behalf of a student.
 

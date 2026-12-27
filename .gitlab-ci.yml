@@ -1,5 +1,5 @@
 # Mirrors .github/workflows/ci.yml while the repo lives on GitLab.
-image: node:20
+image: node:22
 
 stages: [verify]
 

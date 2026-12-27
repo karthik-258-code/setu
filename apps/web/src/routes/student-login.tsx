@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { apiClient } from "../data/api";
+import { isTooManyAttempts } from "../data/http-api-client";
 import { refreshLaunch } from "../data/launch";
 import { PIN_PATTERN } from "../data/pin";
 import { listProfiles, saveProfile } from "../data/profiles";
 import { useLang } from "../i18n/lang-context";
+import type { StringKey } from "../i18n/strings";
 import { useStudent } from "../student/student-context";
 
 const field = "min-h-12 w-full rounded-xl border border-slate-300 px-3 text-lg";
@@ -19,7 +21,7 @@ export function StudentLogin() {
   const [rollNo, setRollNo] = useState("");
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<StringKey | null>(null);
   const [hasProfiles, setHasProfiles] = useState(false);
 
   useEffect(() => {
@@ -32,7 +34,7 @@ export function StudentLogin() {
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
-    setFailed(false);
+    setFailed(null);
     try {
       const client = apiClient();
       const { student } = await client.studentLogin({
@@ -44,8 +46,8 @@ export function StudentLogin() {
       await refreshLaunch(db, client, student.classroomId);
       await signIn(student.studentId);
       navigate("/s/home");
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailed(isTooManyAttempts(error) ? "tooManyAttempts" : "loginFailed");
       setBusy(false);
     }
   }
@@ -87,9 +89,9 @@ export function StudentLogin() {
           required
         />
       </label>
-      {failed && (
+      {failed !== null && (
         <p role="alert" className="text-red-700">
-          {ui("loginFailed")}
+          {ui(failed)}
         </p>
       )}
       <button

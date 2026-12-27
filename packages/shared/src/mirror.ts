@@ -10,7 +10,7 @@ type Exact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
  * only; this one is exact because events cross the network.)
  */
 export function mirror<T>() {
-  return <S extends z.ZodType<T, z.ZodTypeDef, unknown>>(
+  return <S extends z.ZodType<T>>(
     schema: S & (Exact<T, z.output<S>> extends true ? unknown : never),
   ): S => schema;
 }

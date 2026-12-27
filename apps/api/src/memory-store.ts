@@ -92,6 +92,15 @@ export class MemoryStore implements Store {
     return inserted;
   }
 
+  async eventOwners(ids: readonly string[]) {
+    const owners = new Map<string, string>();
+    for (const id of ids) {
+      const stored = this.events.get(id);
+      if (stored) owners.set(id, stored.event.studentId);
+    }
+    return owners;
+  }
+
   async eventsForStudent(studentId: string) {
     return [...this.events.values()]
       .map((e) => e.event)
